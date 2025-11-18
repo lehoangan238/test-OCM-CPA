@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Bản đồ số Hoa Viên</title>
+<link href="https://unpkg.com/maplibre-gl@2.4.0/dist/maplibre-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loadingScreen" class="loading-screen">
+  <img src="https://i.postimg.cc/FzqRG7Kp/CPH-LOGO-1.png" class="loading-logo" alt="Logo">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Đang tải dữ liệu...</div>
+</div>
+
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-header">
+      <img src="https://i.postimg.cc/FzqRG7Kp/CPH-LOGO-1.png" class="login-logo" alt="Logo">
+      <h1 class="login-title">Bản đồ số Hoa Viên</h1>
+      <p class="login-subtitle">Đăng nhập để tiếp tục</p>
+    </div>
+    <form id="loginForm" class="login-form">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-input" id="loginEmail" required placeholder="email@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mật khẩu</label>
+        <input type="password" class="form-input" id="loginPassword" required placeholder="••••••••">
+      </div>
+      <button type="submit" class="btn-primary">Đăng nhập</button>
+      <div id="loginError" class="error-message"></div>
+    </form>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<div class="top-bar">
+  <button class="gm-chip" id="btnMenu" title="Menu">☰</button>
+  <div class="gm-search-wrap">
+    <span style="opacity:.7">🔎</span>
+    <input id="searchInput" class="gm-search" type="text" placeholder="Tìm một địa điểm, lô mộ...">
+    <div id="suggestList" class="suggest-list"></div>
+  </div>
+  <div class="gm-right">
+    <button class="gm-chip" id="btnAccount" title="Tài khoản">👤</button>
+  </div>
+</div>
+
+<div class="fab-wrap">
+  <button class="fab fab-secondary" title="Lớp" onclick="toggleFilters()">☷</button>
+</div>
+
+<div id="bottomSheet" class="bottom-sheet">
+  <div class="sheet-handle"></div>
+  <div id="propertyList"></div>
+</div>
+
+<div id="filterPanel" class="filter-panel">
+  <div class="filter-title">Lọc theo tình trạng</div>
+  <div class="filter-grid" id="statusChips"></div>
+  <div class="filter-title">Khu vực</div>
+  <div id="areaList" class="filter-grid">
+    <div class="filter-chip active area-chip" data-area="__ALL__">Tất cả</div>
+  </div>
+  <div class="filter-title">Lớp hiển thị</div>
+  <div class="filter-grid">
+    <div class="filter-chip active" id="layer-plots">Lô mộ</div>
+    <div class="filter-chip active" id="layer-overlays">Ảnh Overlay</div>
+    <div class="filter-chip" id="layer-satellite">Vệ tinh</div>
+  </div>
+</div>
+<div id="filterOverlay" onclick="hideFilterPanel()"></div>
+
+<div class="stats">
+  <div class="stat-item"><div id="totalCount" class="stat-value">-</div><div class="stat-label">Tổng</div></div>
+  <div class="stat-item"><div id="availableCount" class="stat-value" style="color:#34C759">-</div><div class="stat-label">Trống</div></div>
+  <div class="stat-item"><div id="soldCount" class="stat-value" style="color:var(--primary)">-</div><div class="stat-label">Đã bán</div></div>
+  <div class="stat-item"><div id="reservedCount" class="stat-value" style="color:#FF9500">-</div><div class="stat-label">Đặt cọc</div></div>
+</div>
+
+<div id="sideMenu" class="side-menu">
+  <div class="menu-header">
+    <img src="https://i.postimg.cc/FzqRG7Kp/CPH-LOGO-1.png" class="menu-logo" alt="Logo">
+    <strong>Bản đồ số Hoa Viên</strong>
+  </div>
+  <div class="menu-section-title">🪦 Huyệt mộ & Lô đất</div>
+  <div class="menu-item" onclick="centerMap()"><span class="icon">🗺️</span>Bản đồ tổng thể</div>
+  <div class="menu-item" onclick="toggleFilters()"><span class="icon">🔍</span>Lọc & tìm lô mộ</div>
+  <div class="menu-item" onclick="refreshAll()"><span class="icon">🔄</span>Làm mới dữ liệu</div>
+  <div class="menu-section-title">🧱 Quản lý</div>
+  <div class="menu-item" onclick="toggleLayerSatellite()"><span class="icon">🛰️</span>Vệ tinh</div>
+  <div class="menu-item" onclick="toggleSpiritualSites()"><span class="icon">🕍</span>Công trình tâm linh</div>
+</div>
+
+<div id="profileOverlay" onclick="toggleProfile(false)"></div>
+<div id="profilePanel" class="profile-panel">
+  <div class="profile-head">
+    <div id="profAvatar" class="profile-avatar">?</div>
+    <div>
+      <div id="profName" class="profile-name">Người dùng</div>
+      <div id="profBranch" class="profile-branch"></div>
+    </div>
+  </div>
+  <div class="profile-list">
+    <div class="profile-row"><div class="k">Email</div><div id="profEmail" class="v">—</div></div>
+    <div class="profile-row"><div class="k">Chi nhánh</div><div id="profBranchFull" class="v">—</div></div>
+  </div>
+  <div class="profile-actions">
+    <button class="btn-outline" onclick="copyUserEmail()">📋 Copy email</button>
+    <button class="btn-danger" onclick="logout()">Đăng xuất</button>
+  </div>
+</div>
+
+<div id="qrOverlay" onclick="if(event.target.id==='qrOverlay') hideQR()">
+  <div class="qr-card">
+    <button class="qr-close" onclick="hideQR()">✖</button>
+    <h3>Quét mã để dẫn đường</h3>
+    <img id="qrImg" class="qr-img" alt="QR code">
+    <div id="qrUrlText" class="qr-link"></div>
+    <div class="qr-actions">
+      <button onclick="copyQRLink()">📋 Copy link</button>
+      <a id="qrOpenBtn" target="_blank">🚗 Mở Google Maps</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@2.4.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
